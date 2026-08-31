@@ -12,12 +12,17 @@ ENV NODE_ENV=production \
 
 # mcp-proxy ставится в venv: в Debian 12 системный pip помечен
 # externally-managed и отказывается писать в site-packages.
+#
+# mcp пиньтся жёстко: свежие версии SDK убрали request_ctx из
+# mcp.server.lowlevel.server, и mcp-proxy 0.12.0 падает с ImportError
+# ещё на импорте. 1.29.1 — версия из живого telegram-mcp-proxy в этом
+# парке, то есть пара проверена работой, а не подобрана.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
  && python3 -m venv /opt/mcp-proxy \
  && /opt/mcp-proxy/bin/pip install --no-cache-dir --upgrade pip \
- && /opt/mcp-proxy/bin/pip install --no-cache-dir 'mcp-proxy==0.12.0'
+ && /opt/mcp-proxy/bin/pip install --no-cache-dir 'mcp==1.29.1' 'mcp-proxy==0.12.0'
 
 ENV PATH="/opt/mcp-proxy/bin:${PATH}"
 
