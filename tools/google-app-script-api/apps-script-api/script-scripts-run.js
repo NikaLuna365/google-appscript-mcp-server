@@ -19,20 +19,18 @@ const executeFunction = async ({ scriptId, function: functionName, parameters = 
   const baseUrl = 'https://script.googleapis.com';
   const url = new URL(`${baseUrl}/v1/scripts/${scriptId}:run`);
   
-  // Append query parameters to the URL
-  const params = new URLSearchParams({
-    fields,
-    alt,
-    key,
-    access_token,
-    oauth_token,
-    quotaUser,
-    prettyPrint: prettyPrint.toString(),
-    '$.xgafv': '1',
-    upload_protocol: 'raw',
-    uploadType: 'raw'
-  });
-  
+  // Только заданные параметры. URLSearchParams превращает undefined в строку
+  // "undefined", и Google отвечал `API key not valid` на key=undefined —
+  // при том, что авторизация идёт заголовком и ключ тут не нужен вовсе.
+  // upload_protocol/uploadType из апстрима тоже убраны: scripts.run не загрузка.
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries({ fields, alt, key, access_token, oauth_token, quotaUser })) {
+    if (v !== undefined && v !== null && v !== '') {
+      params.set(k, String(v));
+    }
+  }
+  params.set('prettyPrint', String(prettyPrint));
+
   url.search = params.toString();
 
   try {
