@@ -15,7 +15,7 @@ import { logger } from '../../../lib/logger.js';
  * @param {boolean} [args.prettyPrint=true] - Returns response with indentations and line breaks.
  * @returns {Promise<Object>} - The result of the script execution.
  */
-const executeFunction = async ({ scriptId, fields, alt = 'json', key, access_token, oauth_token, quotaUser, prettyPrint = true }) => {
+const executeFunction = async ({ scriptId, function: functionName, parameters = [], devMode = false, fields, alt = 'json', key, access_token, oauth_token, quotaUser, prettyPrint = true }) => {
   const baseUrl = 'https://script.googleapis.com';
   const url = new URL(`${baseUrl}/v1/scripts/${scriptId}:run`);
   
@@ -39,20 +39,44 @@ const executeFunction = async ({ scriptId, fields, alt = 'json', key, access_tok
     // Get OAuth headers
     const headers = await getAuthHeaders();
     headers['Content-Type'] = 'application/json';
-    // Perform the fetch request
+    // Имя функции, аргументы и devMode Apps Script API принимает ТОЛЬКО в теле
+    // запроса. Апстрим слал POST вообще без body, поэтому API не знал, что
+    // выполнять, и запуск не работал ни разу.
+    if (!functionName) {
+      throw new Error('function is required: имя функции Apps Script для запуска');
+    }
+
     const response = await fetch(url.toString(), {
       method: 'POST',
-      headers
+      headers,
+      body: JSON.stringify({
+        function: functionName,
+        parameters,
+        devMode
+      })
     });
 
     // Check if the response was successful
     if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData);
+      const errorData = await response.text();
+      throw new Error(`Apps Script API ${response.status}: ${errorData}`);
     }
 
-    // Parse and return the response data
     const data = await response.json();
+
+    // Исключение ВНУТРИ скрипта приезжает с HTTP 200 и полем error —
+    // без этой ветки провал выглядел бы как успешный запуск.
+    if (data.error) {
+      const detail = data.error.details && data.error.details[0];
+      return {
+        error: true,
+        message: detail
+          ? `${detail.errorType || 'ScriptError'}: ${detail.errorMessage}`
+          : JSON.stringify(data.error),
+        scriptError: data.error
+      };
+    }
+
     return data;
   } catch (error) {
     const errorDetails = {
@@ -98,6 +122,19 @@ const apiTool = {
             type: 'string',
             description: 'The ID of the script to run.'
           },
+          function: {
+            type: 'string',
+            description: 'Name of the Apps Script function to execute.'
+          },
+          parameters: {
+            type: 'array',
+            description: 'Arguments passed to the function, in order.',
+            items: {}
+          },
+          devMode: {
+            type: 'boolean',
+            description: 'Run the latest saved code instead of the deployed version. Only the script owner may use it.'
+          },
           fields: {
             type: 'string',
             description: 'Selector specifying which fields to include in a partial response.'
@@ -128,7 +165,7 @@ const apiTool = {
             description: 'Returns response with indentations and line breaks.'
           }
         },
-        required: ['scriptId']
+        required: ['scriptId', 'function']
       }
     }
   }
