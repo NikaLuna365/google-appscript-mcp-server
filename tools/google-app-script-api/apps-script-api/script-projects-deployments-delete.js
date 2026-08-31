@@ -1,3 +1,4 @@
+import { getAuthHeaders } from '../../../lib/oauth-helper.js';
 import { logger } from '../../../lib/logger.js';
 
 /**
@@ -10,16 +11,13 @@ import { logger } from '../../../lib/logger.js';
  */
 const executeFunction = async ({ scriptId, deploymentId }) => {
   const baseUrl = 'https://script.googleapis.com';
-  const accessToken = ''; // will be provided by the user
   try {
     // Construct the URL for the DELETE request
-    const url = `${baseUrl}/v1/projects/${scriptId}/deployments/${deploymentId}?fields=occaecat dolor eu&alt=json&$.xgafv=1&upload_protocol=occaecat dolor eu&uploadType=occaecat dolor eu&quotaUser=occaecat dolor eu&callback=occaecat dolor eu&prettyPrint=true`;
+    // Апстрим оставил тут рыбу генератора (fields=occaecat dolor eu и т.п.)
+    // и пустой accessToken, поэтому удаление не работало никогда.
+    const url = `${baseUrl}/v1/projects/${scriptId}/deployments/${deploymentId}`;
 
-    // Set up headers for the request
-    const headers = {
-      'Authorization': `Bearer ${accessToken}`,
-      'Accept': 'application/json'
-    };
+    const headers = await getAuthHeaders();
 
     // Perform the fetch request
     const response = await fetch(url, {
@@ -29,8 +27,8 @@ const executeFunction = async ({ scriptId, deploymentId }) => {
 
     // Check if the response was successful
     if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData);
+      const errorText = await response.text();
+      throw new Error(`Apps Script API ${response.status}: ${errorText}`);
     }
 
     // Parse and return the response data

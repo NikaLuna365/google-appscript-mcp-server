@@ -1,3 +1,4 @@
+import { getAuthHeaders } from '../../../lib/oauth-helper.js';
 import { logger } from '../../../lib/logger.js';
 
 /**
@@ -18,36 +19,21 @@ import { logger } from '../../../lib/logger.js';
  */
 const executeFunction = async ({ scriptId, versionNumber, fields, alt = 'json', key, access_token, quotaUser, oauth_token, callback, prettyPrint = true }) => {
   const baseUrl = 'https://script.googleapis.com';
-  const token = process.env.GOOGLE_APP_SCRIPT_API_API_KEY;
   const url = new URL(`${baseUrl}/v1/projects/${scriptId}/versions/${versionNumber}`);
 
-  // Append query parameters
-  const params = new URLSearchParams({
-    fields,
-    alt,
-    key,
-    access_token,
-    quotaUser,
-    oauth_token,
-    callback,
-    prettyPrint: prettyPrint.toString(),
-    '$.xgafv': '1',
-    upload_protocol: 'raw',
-    uploadType: 'media'
-  });
-
-  // Set up headers for the request
-  const headers = {
-    'Accept': 'application/json'
-  };
-
-  // If a token is provided, add it to the Authorization header
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  // Только заданные параметры: URLSearchParams писал callback=undefined,
+  // Google принимал это за JSONP и отдавал javascript вместо JSON,
+  // а JSON.parse падал на "// API callback".
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries({ fields, alt, key, access_token, quotaUser, oauth_token, callback })) {
+    if (v !== undefined && v !== null && v !== '') {
+      params.set(k, String(v));
+    }
   }
+  params.set('prettyPrint', String(prettyPrint));
 
-  // Perform the fetch request
   try {
+    const headers = await getAuthHeaders();
     const response = await fetch(`${url}?${params.toString()}`, {
       method: 'GET',
       headers
@@ -55,8 +41,8 @@ const executeFunction = async ({ scriptId, versionNumber, fields, alt = 'json', 
 
     // Check if the response was successful
     if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData);
+      const errorText = await response.text();
+      throw new Error(`Apps Script API ${response.status}: ${errorText}`);
     }
 
     // Parse and return the response data
