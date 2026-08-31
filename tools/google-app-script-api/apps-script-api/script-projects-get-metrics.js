@@ -130,7 +130,11 @@ const apiTool = {
             description: 'Whether to return the response with indentations and line breaks.'
           }
         },
-        required: ['scriptId', 'deploymentId', 'metricsGranularity', 'fields', 'key', 'access_token', 'oauth_token']
+        // Обязательны только они. Апстрим требовал ещё fields, key,
+        // access_token и oauth_token: key при OAuth не нужен вовсе,
+        // остальные — необязательные фильтры, а без них инструмент
+        // просто нельзя было вызвать.
+        required: ['scriptId', 'metricsGranularity']
       }
     }
   }
